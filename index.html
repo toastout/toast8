@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>🥔 GV 추출기</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg-color: #f8f9fa; --text-color: #212529; --border-color: #dee2e6;
+      --section-bg: #ffffff; --btn-bg: #e9ecef; --btn-hover-bg: #dee2e6;
+      --accent-btn-bg: #34A853; --accent-btn-hover-bg: #1E8E3E;
+      --output-bg: #e9ecef;
+    }
+    body.dark {
+      --bg-color: #121212; --text-color: #e9ecef; --border-color: #343a40;
+      --section-bg: #1e1e1e; --btn-bg: #343a40; --btn-hover-bg: #495057;
+      --output-bg: #212529;
+    }
+    body {
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0; padding: 20px;
+      background-color: var(--bg-color); color: var(--text-color);
+      display: flex; justify-content: center; align-items: flex-start;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    .container {
+      width: 100%;
+      max-width: 800px;
+      background-color: var(--section-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+    h1 { text-align: center; margin-top: 0; }
+    p.subtitle { color: var(--key-color, #868e96); line-height: 1.6; text-align: center; margin-bottom: 20px; }
+    .upload-box {
+      border: 2px dashed var(--border-color);
+      border-radius: 8px;
+      padding: 40px 20px;
+      cursor: pointer;
+      transition: background-color 0.2s, border-color 0.2s;
+      text-align: center;
+    }
+    .upload-box:hover, .upload-box.dragover { background-color: var(--bg-color); border-color: var(--accent-btn-bg); }
+    #file-input { display: none; }
+    .output-group { margin-bottom: 15px; }
+    .output-group label { display: block; font-weight: 600; margin-bottom: 5px; }
+    .output-field {
+      display: flex;
+      gap: 10px;
+    }
+    .output-area {
+      flex-grow: 1;
+      white-space: pre-wrap;
+      word-break: break-all;
+      background-color: var(--output-bg);
+      padding: 10px 15px;
+      border-radius: 8px;
+      min-height: 20px;
+      font-family: 'D2Coding', 'Consolas', monospace;
+    }
+    .final-output { min-height: 150px; }
+    button {
+      border: none; padding: 10px 15px; border-radius: 8px; font-size: 0.9rem;
+      font-weight: 600; cursor: pointer; transition: background-color 0.2s;
+      background-color: var(--btn-bg); color: var(--text-color);
+    }
+    button:hover { background-color: var(--btn-hover-bg); }
+    button.primary { background-color: var(--accent-btn-bg); color: #fff; }
+    .controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 15px; }
+    .header-controls { position: fixed; top: 20px; right: 20px; display: flex; gap: 10px; z-index: 100;}
+    .header-controls button { padding: 8px 12px;}
+  </style>
+</head>
+<body>
+  <div class="header-controls">
+    <button id="main-link" title="돌아가기">🍞️</button>
+    <button id="toggleDarkBtn">🌗</button>
+  </div>
+
+  <div class="container">
+    <h1>🥔 GV 추출기</h1>
+    <p class="subtitle">.json 또는 .txt 파일에서 Google AI 관련 키 값을 추출합니다.<br>모든 작업은 브라우저 내에서만 이루어지며, 서버에 어떤 정보도 저장되지 않습니다.</p>
+    
+    <div id="upload-box" class="upload-box">
+      <span id="upload-text">📂 파일을 클릭하거나 드래그하여 업로드</span>
+    </div>
+    <input type="file" id="file-input" accept=".json,.txt">
+
+    <div id="workspace" style="display: none;">
+      <div class="output-group">
+        <label>① Project ID 추출</label>
+        <div class="output-field">
+          <div id="project-id" class="output-area"></div>
+          <button data-target="projectId" title="복사">📋</button>
+        </div>
+      </div>
+      <div class="output-group">
+        <label>② Vertex Client Email 추출</label>
+        <div class="output-field">
+          <div id="client-email" class="output-area"></div>
+          <button data-target="clientEmail" title="복사">📋</button>
+        </div>
+      </div>
+       <div class="output-group">
+        <label>③ Vertex Private Key 추출</label>
+        <div class="output-field">
+          <div id="private-key" class="output-area"></div>
+          <button data-target="privateKey" title="복사">📋</button>
+        </div>
+      </div>
+      <div class="output-group" style="margin-top: 25px;">
+        <label>④ 추출 최종본</label>
+        <div id="final-output" class="output-area final-output"></div>
+        <div class="controls">
+          <button id="save-btn">💾 .txt로 저장</button>
+          <button id="copy-final-btn" class="primary">📋 전체 복사</button>
+        </div>
+      </div>
+      <div class="controls" style="justify-content: center; border-top: 1px solid var(--border-color); padding-top: 20px;">
+          <button id="reset-btn">🔄 다른 파일로 교체 / 초기화</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- DOM Elements ---
+    const uploadBox = document.getElementById('upload-box');
+    const fileInput = document.getElementById('file-input');
+    const workspace = document.getElementById('workspace');
+    const projectIdEl = document.getElementById('project-id');
+    const clientEmailEl = document.getElementById('client-email');
+    const privateKeyEl = document.getElementById('private-key');
+    const finalOutputEl = document.getElementById('final-output');
+
+    // --- Data ---
+    let extractedData = { projectId: '', clientEmail: '', privateKey: '' };
+
+    // --- Functions ---
+    const preventDefaults = e => { e.preventDefault(); e.stopPropagation(); };
+
+    const handleFile = (file) => {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const content = e.target.result;
+            try {
+                const json = JSON.parse(content);
+                extractedData.projectId = json.project_id || 'N/A';
+                extractedData.clientEmail = json.client_email || 'N/A';
+                // ✨ private_key를 그대로 저장 (JSON.parse가 \n을 줄바꿈으로 변환하므로, 다시 \\n으로 변환)
+                extractedData.privateKey = (json.private_key || 'N/A').replace(/\n/g, '\\n');
+
+                displayResults();
+                uploadBox.style.display = 'none';
+                workspace.style.display = 'block';
+                localStorage.setItem('gv_extractor_data', JSON.stringify(extractedData));
+            } catch (error) {
+                alert('올바른 JSON 형식이 아닙니다.');
+            }
+        };
+        reader.readAsText(file, 'UTF-8');
+    };
+    
+    const displayResults = () => {
+        // innerText는 렌더링된 텍스트를 기준으로 하므로, 줄바꿈을 시각적으로 잘 표현해줌
+        projectIdEl.innerText = extractedData.projectId;
+        clientEmailEl.innerText = extractedData.clientEmail;
+        privateKeyEl.innerText = extractedData.privateKey;
+        
+        finalOutputEl.innerText = 
+`① Project ID: ${extractedData.projectId}
+② Client Email: ${extractedData.clientEmail}
+③ Private Key:
+${extractedData.privateKey}`;
+    };
+
+    const reset = () => {
+        extractedData = { projectId: '', clientEmail: '', privateKey: '' };
+        workspace.style.display = 'none';
+        uploadBox.style.display = 'block';
+        fileInput.value = '';
+        localStorage.removeItem('gv_extractor_data');
+    };
+
+    const showFeedback = (btn) => {
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '✅';
+        setTimeout(() => { btn.innerHTML = originalText; }, 1000);
+    };
+
+    // --- Event Listeners ---
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(e => uploadBox.addEventListener(e, preventDefaults, false));
+    ['dragenter', 'dragover'].forEach(e => uploadBox.addEventListener(e, () => uploadBox.classList.add('dragover'), false));
+    ['dragleave', 'drop'].forEach(e => uploadBox.addEventListener(e, () => uploadBox.classList.remove('dragover'), false));
+    uploadBox.addEventListener('drop', e => handleFile(e.dataTransfer.files[0]));
+    uploadBox.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+    
+    workspace.addEventListener('click', async (e) => {
+        if (e.target.tagName === 'BUTTON' && e.target.dataset.target) {
+            // ✨ 화면에 보이는 텍스트가 아닌, 원본 데이터에서 직접 값을 가져와 복사
+            const key = e.target.dataset.target;
+            const textToCopy = extractedData[key];
+            if (textToCopy === undefined) return;
+            
+            try {
+                await navigator.clipboard.writeText(textToCopy);
+                showFeedback(e.target);
+            } catch (err) {
+                alert('복사에 실패했습니다.');
+            }
+        }
+    });
+
+    document.getElementById('copy-final-btn').addEventListener('click', async (e) => {
+        try {
+            // ✨ 화면에 보이는 텍스트가 아닌, 원본 데이터를 조합하여 복사
+            const finalText = `① Project ID: ${extractedData.projectId}\n② Client Email: ${extractedData.clientEmail}\n③ Private Key:\n${extractedData.privateKey}`;
+            await navigator.clipboard.writeText(finalText);
+            showFeedback(e.target);
+        } catch (err) {
+            alert('복사에 실패했습니다.');
+        }
+    });
+    
+    document.getElementById('save-btn').addEventListener('click', () => {
+        // ✨ 화면에 보이는 텍스트가 아닌, 원본 데이터를 조합하여 저장
+        const finalText = `① Project ID: ${extractedData.projectId}\n② Client Email: ${extractedData.clientEmail}\n③ Private Key:\n${extractedData.privateKey}`;
+        const blob = new Blob([finalText], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'extracted_keys.txt';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    });
+    
+    document.getElementById('reset-btn').addEventListener('click', reset);
+    
+    document.getElementById('toggleDarkBtn').addEventListener('click', () => {
+        document.body.classList.toggle('dark');
+        localStorage.setItem('gv_extractor_darkmode', document.body.classList.contains('dark'));
+    });
+
+    document.getElementById('main-link').addEventListener('click', () => {
+        window.location.href = "https://toastout.github.io/toast/";
+    });
+    
+    // --- Initial Load ---
+    if (localStorage.getItem('gv_extractor_darkmode') === 'true') document.body.classList.add('dark');
+    const savedData = localStorage.getItem('gv_extractor_data');
+    if(savedData) {
+        try {
+            extractedData = JSON.parse(savedData);
+            displayResults();
+            uploadBox.style.display = 'none';
+            workspace.style.display = 'block';
+        } catch (e) {
+            localStorage.removeItem('gv_extractor_data');
+        }
+    }
+});
+</script>
+</body>
+</html>
+
